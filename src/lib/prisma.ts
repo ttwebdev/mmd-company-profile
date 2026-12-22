@@ -8,13 +8,17 @@ function createPrismaClient(): PrismaClient {
   }
 
   const parsed = new URL(databaseUrl);
+  const connectionLimit = Math.max(
+    1,
+    Math.min(20, Number(process.env.MYSQL_CONNECTION_LIMIT || 3))
+  );
   const adapter = new PrismaMariaDb({
     host: parsed.hostname || "127.0.0.1",
     port: parsed.port ? Number(parsed.port) : 3306,
     user: decodeURIComponent(parsed.username || "root"),
     password: decodeURIComponent(parsed.password || ""),
     database: parsed.pathname.replace(/^\//, ""),
-    connectionLimit: 5,
+    connectionLimit,
   });
 
   return new PrismaClient({ adapter });

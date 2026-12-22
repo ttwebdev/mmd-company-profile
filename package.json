@@ -6,6 +6,9 @@
     "dev": "next dev",
     "build": "prisma generate && next build",
     "start": "next start",
+    "start:cpanel": "NODE_ENV=production node server.js",
+    "db:push": "prisma db push",
+    "seed:admin": "node scripts/seed-admin.mjs",
     "lint": "next lint",
     "postinstall": "prisma generate"
   },
