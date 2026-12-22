@@ -91,6 +91,7 @@ async function sendNotificationEmail(payload: {
       process.env.RESEND_FROM_EMAIL || "website@meghadigital.id";
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
+      signal: AbortSignal.timeout(10_000),
       headers: {
         Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
         "Content-Type": "application/json",
@@ -142,7 +143,7 @@ async function sendNotificationEmail(payload: {
 export async function POST(request: NextRequest) {
   try {
     const ip = getClientIp(request);
-    const limit = checkRateLimit(ip);
+    const limit = checkRateLimit(`contact:${ip}`);
 
     if (!limit.allowed) {
       return NextResponse.json(

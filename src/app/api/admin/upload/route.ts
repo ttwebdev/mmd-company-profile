@@ -90,8 +90,7 @@ export async function POST(request: NextRequest) {
     : "portfolio";
   const uploadDir = path.join(process.cwd(), "uploads", folder);
 
-  await fs.mkdir(uploadDir, { recursive: true });
-  const uploadedUrls: string[] = [];
+  const validatedFiles: Array<{ buffer: Buffer; ext: DetectedExt }> = [];
 
   for (const file of files) {
     if (file.size > MAX_FILE_SIZE) {
@@ -119,9 +118,16 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const safeFilename = `${crypto.randomUUID()}${detectedExt}`;
+    validatedFiles.push({ buffer, ext: detectedExt });
+  }
+
+  await fs.mkdir(uploadDir, { recursive: true });
+  const uploadedUrls: string[] = [];
+
+  for (const item of validatedFiles) {
+    const safeFilename = `${crypto.randomUUID()}${item.ext}`;
     const targetPath = path.join(uploadDir, safeFilename);
-    await fs.writeFile(targetPath, buffer);
+    await fs.writeFile(targetPath, item.buffer);
     uploadedUrls.push(`/api/uploads/${folder}/${safeFilename}`);
   }
 

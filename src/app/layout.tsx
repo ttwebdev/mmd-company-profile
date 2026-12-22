@@ -70,10 +70,13 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const cms = await getCmsData();
-  const gaId =
+  const rawGaId =
     cms.analytics.gaEnabled && cms.analytics.gaMeasurementId
       ? cms.analytics.gaMeasurementId
       : process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "";
+  const gaId = /^G-[A-Z0-9]{4,20}$/i.test(rawGaId.trim())
+    ? rawGaId.trim().toUpperCase()
+    : "";
 
   return (
     <html

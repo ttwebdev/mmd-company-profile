@@ -79,11 +79,25 @@ export async function POST(request: NextRequest) {
   }
 
   const { originalSlug, ...article } = parsed.data;
-  const updated = await upsertNewsArticle(article, originalSlug);
-  revalidatePath("/", "layout");
-  revalidatePath("/berita");
-  revalidatePath(`/berita/${article.slug}`);
-  return NextResponse.json({ ok: true, data: updated });
+  try {
+    const updated = await upsertNewsArticle(article, originalSlug);
+    revalidatePath("/", "layout");
+    revalidatePath("/berita");
+    revalidatePath(`/berita/${article.slug}`);
+    return NextResponse.json({ ok: true, data: updated });
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    if (code === "P2002") {
+      return NextResponse.json(
+        { error: "Slug URL berita tersebut sudah digunakan artikel lain." },
+        { status: 409 }
+      );
+    }
+    return NextResponse.json(
+      { error: "Gagal menyimpan artikel berita." },
+      { status: 500 }
+    );
+  }
 }
 
 export async function DELETE(request: NextRequest) {

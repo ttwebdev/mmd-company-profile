@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
+import { checkRateLimit } from "@/lib/rate-limit";
 import {
   createSessionToken,
   getAdminSession,
@@ -33,6 +34,17 @@ export async function PATCH(request: NextRequest) {
   const session = await getAdminSession();
   if (!session) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const limit = checkRateLimit(`admin-account:${session.uid}`);
+  if (!limit.allowed) {
+    return NextResponse.json(
+      { error: "Terlalu banyak percobaan. Silakan coba beberapa menit lagi." },
+      {
+        status: 429,
+        headers: { "Retry-After": String(limit.retryAfterSeconds) },
+      }
+    );
   }
 
   let body: unknown;
@@ -71,28 +83,60 @@ export async function PATCH(request: NextRequest) {
   }
 
   const normalizedEmail = parsed.data.email.toLowerCase();
-  const updated = await prisma.adminUser.update({
-    where: { id: admin.id },
-    data: {
-      name: parsed.data.name,
-      email: normalizedEmail,
-      ...(parsed.data.newPassword
-        ? { passwordHash: hashPassword(parsed.data.newPassword) }
-        : {}),
-    },
-    select: { id: true, email: true, name: true, role: true },
-  });
+  const isPasswordChanging = Boolean(parsed.data.newPassword);
 
-  const token = createSessionToken(updated);
-  const isHttps =
-    request.nextUrl.protocol === "https:" ||
-    request.headers.get("x-forwarded-proto") === "https";
+  try {
+    const updated = await prisma.adminUser.update({
+      where: { id: admin.id },
+      data: {
+        name: parsed.data.name,
+        email: normalizedEmail,
+        ...(isPasswordChanging
+          ? {
+              passwordHash: hashPassword(parsed.data.newPassword),
+              tokenVersion: { increment: 1 },
+            }
+          : {}),
+      },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        role: true,
+        tokenVersion: true,
+      },
+    });
 
-  const response = NextResponse.json({ ok: true, admin: updated });
-  response.cookies.set({
-    ...getSessionCookieOptions(isHttps),
-    value: token,
-  });
-  return response;
+    const token = createSessionToken(updated);
+    const isHttps =
+      request.nextUrl.protocol === "https:" ||
+      request.headers.get("x-forwarded-proto") === "https";
+
+    const response = NextResponse.json({
+      ok: true,
+      admin: {
+        id: updated.id,
+        email: updated.email,
+        name: updated.name,
+        role: updated.role,
+      },
+    });
+    response.cookies.set({
+      ...getSessionCookieOptions(isHttps),
+      value: token,
+    });
+    return response;
+  } catch (err) {
+    const code = (err as { code?: string })?.code;
+    if (code === "P2002") {
+      return NextResponse.json(
+        { error: "Email tersebut sudah digunakan oleh akun admin lain." },
+        { status: 409 }
+      );
+    }
+    return NextResponse.json(
+      { error: "Gagal memperbarui akun admin." },
+      { status: 500 }
+    );
+  }
 }
-

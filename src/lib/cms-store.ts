@@ -41,29 +41,25 @@ async function ensureSeeded(): Promise<void> {
   if (seedPromise) return seedPromise;
 
   seedPromise = (async () => {
-    const existingSetting = await prisma.siteSetting.findUnique({
+    await prisma.siteSetting.upsert({
       where: { id: 1 },
+      update: {},
+      create: {
+        id: 1,
+        companyName: siteConfig.companyName,
+        brandName: siteConfig.brandName,
+        tagline: siteConfig.tagline,
+        description: siteConfig.description,
+        siteUrl: siteConfig.url,
+        email: siteConfig.contact.email,
+        phone: siteConfig.contact.phone,
+        whatsappNumber: siteConfig.contact.whatsappNumber,
+        address: siteConfig.contact.address,
+        hours: siteConfig.contact.hours,
+        gaMeasurementId: process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "",
+        gaEnabled: Boolean(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID),
+      },
     });
-
-    if (!existingSetting) {
-      await prisma.siteSetting.create({
-        data: {
-          id: 1,
-          companyName: siteConfig.companyName,
-          brandName: siteConfig.brandName,
-          tagline: siteConfig.tagline,
-          description: siteConfig.description,
-          siteUrl: siteConfig.url,
-          email: siteConfig.contact.email,
-          phone: siteConfig.contact.phone,
-          whatsappNumber: siteConfig.contact.whatsappNumber,
-          address: siteConfig.contact.address,
-          hours: siteConfig.contact.hours,
-          gaMeasurementId: process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID || "",
-          gaEnabled: Boolean(process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID),
-        },
-      });
-    }
 
     const newsCount = await prisma.newsArticle.count();
     if (newsCount === 0) {

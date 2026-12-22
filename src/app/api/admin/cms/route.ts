@@ -14,7 +14,15 @@ const companySchema = z
     brandName: z.string().trim().min(2).max(120),
     tagline: z.string().trim().min(5).max(260),
     description: z.string().trim().min(10).max(600),
-    siteUrl: z.string().trim().url("URL website harus diawali http:// atau https://").max(200),
+    siteUrl: z
+      .string()
+      .trim()
+      .url("URL website tidak valid.")
+      .refine(
+        (u) => /^https?:\/\//i.test(u),
+        "URL website harus diawali http:// atau https://."
+      )
+      .max(200),
     email: z.string().trim().email("Format email tidak valid.").max(160),
     phone: z.string().trim().min(5).max(40),
     whatsappNumber: z.string().trim().min(7).max(30),

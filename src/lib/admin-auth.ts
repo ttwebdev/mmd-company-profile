@@ -5,12 +5,20 @@ import { prisma } from "@/lib/prisma";
 export const ADMIN_COOKIE_NAME = "mmd_admin_session";
 const SESSION_TTL_SECONDS = 60 * 60 * 24; // 24 hours
 const SCRYPT_KEYLEN = 64;
+const DUMMY_SALT = "00000000000000000000000000000000";
+const DUMMY_HASH = `scrypt:${DUMMY_SALT}:${"0".repeat(128)}`;
 
 function getSessionSecret(): string {
-  return (
-    process.env.ADMIN_SESSION_SECRET ||
-    "mmd-local-dev-secret-change-in-production-2026"
-  );
+  const secret = process.env.ADMIN_SESSION_SECRET;
+  if (secret && secret.length >= 32) {
+    return secret;
+  }
+  if (process.env.NODE_ENV === "production" && !secret) {
+    console.warn(
+      "[security] ADMIN_SESSION_SECRET is not set. Set a random 32+ char secret in .env for production."
+    );
+  }
+  return secret || "mmd-local-dev-secret-change-in-production-2026";
 }
 
 function safeEqual(a: string, b: string): boolean {
@@ -44,14 +52,22 @@ export async function authenticateAdmin(email: string, password: string) {
     where: { email: normalizedEmail },
   });
 
-  if (!user) return null;
-  if (!verifyPassword(password, user.passwordHash)) return null;
+  if (!user) {
+    // Constant-time mitigation against email enumeration timing oracle
+    verifyPassword(password, DUMMY_HASH);
+    return null;
+  }
+
+  if (!verifyPassword(password, user.passwordHash)) {
+    return null;
+  }
 
   return {
     id: user.id,
     email: user.email,
     name: user.name,
     role: user.role,
+    tokenVersion: user.tokenVersion,
   };
 }
 
@@ -59,6 +75,7 @@ export function createSessionToken(payloadData: {
   id: number;
   email: string;
   role: string;
+  tokenVersion: number;
 }): string {
   const exp = Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS;
   const payload = Buffer.from(
@@ -66,6 +83,7 @@ export function createSessionToken(payloadData: {
       uid: payloadData.id,
       sub: payloadData.email,
       role: payloadData.role,
+      tv: payloadData.tokenVersion,
       exp,
     })
   ).toString("base64url");
@@ -80,6 +98,7 @@ export function verifySessionToken(token: string | undefined): {
   uid: number;
   sub: string;
   role: string;
+  tv: number;
   exp: number;
 } | null {
   if (!token) return null;
@@ -97,10 +116,17 @@ export function verifySessionToken(token: string | undefined): {
   try {
     const decoded = JSON.parse(
       Buffer.from(payload, "base64url").toString("utf8")
-    ) as { uid?: number; sub?: string; role?: string; exp?: number };
+    ) as {
+      uid?: number;
+      sub?: string;
+      role?: string;
+      tv?: number;
+      exp?: number;
+    };
     if (
       !decoded.uid ||
       !decoded.sub ||
+      typeof decoded.tv !== "number" ||
       !decoded.exp ||
       decoded.exp < Math.floor(Date.now() / 1000)
     ) {
@@ -110,6 +136,7 @@ export function verifySessionToken(token: string | undefined): {
       uid: decoded.uid,
       sub: decoded.sub,
       role: decoded.role || "ADMIN",
+      tv: decoded.tv,
       exp: decoded.exp,
     };
   } catch {
@@ -120,7 +147,28 @@ export function verifySessionToken(token: string | undefined): {
 export async function getAdminSession() {
   const cookieStore = await cookies();
   const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
-  return verifySessionToken(token);
+  const decoded = verifySessionToken(token);
+  if (!decoded) return null;
+
+  const user = await prisma.adminUser.findUnique({
+    where: { id: decoded.uid },
+    select: { id: true, email: true, role: true, tokenVersion: true },
+  });
+
+  if (
+    !user ||
+    user.role !== "ADMIN" ||
+    user.tokenVersion !== decoded.tv
+  ) {
+    return null;
+  }
+
+  return {
+    uid: user.id,
+    sub: user.email,
+    role: user.role,
+    exp: decoded.exp,
+  };
 }
 
 export function getSessionCookieOptions(isHttps: boolean) {
