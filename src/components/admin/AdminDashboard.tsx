@@ -23,18 +23,31 @@ import {
   ChevronLeft,
   ChevronRight,
   Image as ImageIcon,
+  ShieldCheck,
 } from "lucide-react";
 import { MeghaLogo } from "@/components/brand/MeghaLogo";
 import type { CmsData, CompanySettings, AnalyticsSettings } from "@/lib/cms-store";
 import type { NewsArticle } from "@/lib/news-data";
 import type { PortfolioProject } from "@/lib/site-config";
 
-type TabId = "overview" | "company" | "analytics" | "news" | "portfolio";
+type TabId =
+  | "overview"
+  | "company"
+  | "analytics"
+  | "news"
+  | "portfolio"
+  | "account";
+
+interface AdminUserInfo {
+  id: number;
+  email: string;
+  name: string;
+  role: string;
+}
 
 interface AdminDashboardProps {
   initialData: CmsData;
-  adminUsername: string;
-  isDefaultPassword: boolean;
+  adminUser: AdminUserInfo;
 }
 
 const NEWS_CATEGORIES: NewsArticle["category"][] = [
@@ -63,13 +76,20 @@ function slugify(text: string): string {
 
 export function AdminDashboard({
   initialData,
-  adminUsername,
-  isDefaultPassword,
+  adminUser: initialAdmin,
 }: AdminDashboardProps) {
   const router = useRouter();
   const [cms, setCms] = useState<CmsData>(initialData);
+  const [adminUser, setAdminUser] = useState<AdminUserInfo>(initialAdmin);
   const [activeTab, setActiveTab] = useState<TabId>("overview");
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  const [accountForm, setAccountForm] = useState({
+    name: initialAdmin.name,
+    email: initialAdmin.email,
+    currentPassword: "",
+    newPassword: "",
+  });
 
   const [toast, setToast] = useState<{
     type: "success" | "error";
@@ -131,6 +151,36 @@ export function AdminDashboard({
     await fetch("/api/admin/logout", { method: "POST" });
     router.push("/admin/login");
     router.refresh();
+  }
+
+  async function handleSaveAccount(e: FormEvent) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/account", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(accountForm),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showNotification("error", json?.error || "Gagal memperbarui akun admin.");
+      } else {
+        setAdminUser(json.admin);
+        setAccountForm((p) => ({
+          ...p,
+          name: json.admin.name,
+          email: json.admin.email,
+          currentPassword: "",
+          newPassword: "",
+        }));
+        showNotification("success", "Akun admin & password berhasil diperbarui di MySQL.");
+      }
+    } catch {
+      showNotification("error", "Gagal terhubung ke server.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function handleSaveCompany(e: FormEvent) {
@@ -485,6 +535,7 @@ export function AdminDashboard({
       icon: BarChart3,
       badge: cms.analytics.gaEnabled ? "ON" : "OFF",
     },
+    { id: "account", label: "Akun Admin", icon: ShieldCheck },
   ];
 
   return (
@@ -560,7 +611,7 @@ export function AdminDashboard({
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-white/8 px-4 py-2.5 text-xs font-semibold text-rose-300 transition-colors hover:bg-rose-500/20 hover:text-rose-200"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            Keluar ({adminUsername})
+            Keluar ({adminUser.email})
           </button>
         </div>
       </aside>
@@ -595,18 +646,6 @@ export function AdminDashboard({
         </header>
 
         <div className="mx-auto w-full max-w-6xl flex-1 p-6 lg:p-10">
-          {isDefaultPassword ? (
-            <div className="mb-6 flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900 sm:text-sm">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-              <p>
-                <strong>Keamanan Produksi:</strong> Anda sedang menggunakan
-                kredensial admin default. Sebelum go-live, atur{" "}
-                <code>ADMIN_USERNAME</code>, <code>ADMIN_PASSWORD</code>, dan{" "}
-                <code>ADMIN_SESSION_SECRET</code> di file <code>.env.local</code>.
-              </p>
-            </div>
-          ) : null}
-
           {toast ? (
             <div
               role="status"
@@ -1689,6 +1728,102 @@ export function AdminDashboard({
                 ))}
               </div>
             </div>
+          ) : null}
+
+          {/* TAB 6: AKUN ADMIN */}
+          {activeTab === "account" ? (
+            <form
+              onSubmit={handleSaveAccount}
+              className="consult-card max-w-2xl space-y-6 p-8"
+            >
+              <div>
+                <h2 className="font-display text-xl font-bold text-navy-corporate">
+                  Pengaturan Akun Admin (MySQL)
+                </h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Email dan password admin tersimpan terenkripsi (scrypt) di
+                  tabel <code>admin_users</code> MySQL.
+                </p>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-semibold text-slate-800">
+                    Nama Admin
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={accountForm.name}
+                    onChange={(e) =>
+                      setAccountForm((p) => ({ ...p, name: e.target.value }))
+                    }
+                    className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 bg-ice-surface/50 px-4 text-sm focus:border-cyan-deep focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-800">
+                    Email Login Admin
+                  </label>
+                  <input
+                    type="email"
+                    required
+                    value={accountForm.email}
+                    onChange={(e) =>
+                      setAccountForm((p) => ({ ...p, email: e.target.value }))
+                    }
+                    className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 bg-ice-surface/50 px-4 text-sm focus:border-cyan-deep focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-800">
+                    Password Saat Ini (Wajib untuk Konfirmasi)
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={accountForm.currentPassword}
+                    onChange={(e) =>
+                      setAccountForm((p) => ({
+                        ...p,
+                        currentPassword: e.target.value,
+                      }))
+                    }
+                    placeholder="Masukkan password saat ini"
+                    className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 bg-ice-surface/50 px-4 text-sm focus:border-cyan-deep focus:bg-white focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-800">
+                    Password Baru (Opsional — kosongkan jika tidak diubah)
+                  </label>
+                  <input
+                    type="password"
+                    value={accountForm.newPassword}
+                    onChange={(e) =>
+                      setAccountForm((p) => ({
+                        ...p,
+                        newPassword: e.target.value,
+                      }))
+                    }
+                    placeholder="Minimal 8 karakter"
+                    className="mt-1.5 h-11 w-full rounded-lg border border-slate-200 bg-ice-surface/50 px-4 text-sm focus:border-cyan-deep focus:bg-white focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex h-11 items-center gap-2 rounded-lg bg-navy-corporate px-6 text-sm font-semibold text-white transition-colors hover:bg-cyan-deep disabled:opacity-60"
+              >
+                <Save className="h-4 w-4" aria-hidden="true" />
+                {saving ? "Menyimpan..." : "Simpan Perubahan Akun"}
+              </button>
+            </form>
           ) : null}
         </div>
       </div>

@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { getAdminCredentials, getAdminSession } from "@/lib/admin-auth";
+import { getAdminSession } from "@/lib/admin-auth";
 import { getCmsData } from "@/lib/cms-store";
+import { prisma } from "@/lib/prisma";
 import { AdminDashboard } from "@/components/admin/AdminDashboard";
 
 export const metadata: Metadata = {
@@ -17,15 +18,22 @@ export default async function AdminPage() {
     redirect("/admin/login");
   }
 
-  const data = await getCmsData();
-  const { isDefaultPassword } = getAdminCredentials();
+  const [data, adminUser] = await Promise.all([
+    getCmsData(),
+    prisma.adminUser.findUnique({
+      where: { id: session.uid },
+      select: { id: true, email: true, name: true, role: true },
+    }),
+  ]);
+
+  if (!adminUser) {
+    redirect("/admin/login");
+  }
 
   return (
     <AdminDashboard
       initialData={data}
-      adminUsername={session.sub}
-      isDefaultPassword={isDefaultPassword}
+      adminUser={adminUser}
     />
   );
 }
-

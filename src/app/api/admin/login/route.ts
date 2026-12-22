@@ -2,14 +2,18 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { checkRateLimit } from "@/lib/rate-limit";
 import {
+  authenticateAdmin,
   createSessionToken,
   getSessionCookieOptions,
-  verifyAdminCredentials,
 } from "@/lib/admin-auth";
 
 const loginSchema = z
   .object({
-    username: z.string().trim().min(1, "Username wajib diisi.").max(80),
+    email: z
+      .string()
+      .trim()
+      .email("Format alamat email tidak valid.")
+      .max(160),
     password: z.string().min(1, "Password wajib diisi.").max(120),
   })
   .strict();
@@ -52,23 +56,29 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  if (!verifyAdminCredentials(parsed.data.username, parsed.data.password)) {
+  const admin = await authenticateAdmin(
+    parsed.data.email,
+    parsed.data.password
+  );
+  if (!admin) {
     return NextResponse.json(
-      { error: "Username atau password salah." },
+      { error: "Email atau password salah." },
       { status: 401 }
     );
   }
 
-  const token = createSessionToken(parsed.data.username);
+  const token = createSessionToken(admin);
   const isHttps =
     request.nextUrl.protocol === "https:" ||
     request.headers.get("x-forwarded-proto") === "https";
 
-  const response = NextResponse.json({ ok: true });
+  const response = NextResponse.json({
+    ok: true,
+    admin: { id: admin.id, email: admin.email, name: admin.name },
+  });
   response.cookies.set({
     ...getSessionCookieOptions(isHttps),
     value: token,
   });
   return response;
 }
-

@@ -78,3 +78,15 @@ model ContactInquiry {
   @@map("contact_inquiries")
 }
 
+model AdminUser {
+  id           Int      @id @default(autoincrement())
+  email        String   @unique @db.VarChar(160)
+  name         String   @db.VarChar(120)
+  passwordHash String   @db.VarChar(255)
+  role         String   @default("ADMIN") @db.VarChar(40)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  @@map("admin_users")
+}
+

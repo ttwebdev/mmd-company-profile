@@ -8,7 +8,7 @@ import { MeghaLogo } from "@/components/brand/MeghaLogo";
 
 export default function AdminLoginPage() {
   const router = useRouter();
-  const [username, setUsername] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -22,12 +22,12 @@ export default function AdminLoginPage() {
       const res = await fetch("/api/admin/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({ email, password }),
       });
       const data = await res.json();
 
       if (!res.ok) {
-        setError(data?.error || "Login gagal. Periksa username dan password.");
+        setError(data?.error || "Login gagal. Periksa email dan password.");
         setLoading(false);
         return;
       }
@@ -65,20 +65,20 @@ export default function AdminLoginPage() {
           <form onSubmit={handleSubmit} className="mt-7 space-y-5">
             <div>
               <label
-                htmlFor="username"
+                htmlFor="email"
                 className="block text-sm font-semibold text-slate-800"
               >
-                Username
+                Email Admin
               </label>
               <input
-                id="username"
-                name="username"
-                type="text"
+                id="email"
+                name="email"
+                type="email"
                 required
-                autoComplete="username"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
-                placeholder="admin"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="info@meghadigital.co.id"
                 className="mt-2 h-11 w-full rounded-lg border border-slate-200 bg-ice-surface/60 px-4 text-sm text-slate-900 focus:border-cyan-deep focus:bg-white focus:outline-none"
               />
             </div>
@@ -136,4 +136,3 @@ export default function AdminLoginPage() {
     </div>
   );
 }
-
