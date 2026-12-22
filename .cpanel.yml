@@ -1,0 +1,10 @@
+---
+deployment:
+  tasks:
+    - export DEPLOYPATH="$HOME/mmd-app"
+    - /bin/mkdir -p "$DEPLOYPATH"
+    - /bin/mkdir -p "$DEPLOYPATH/uploads/portfolio"
+    - /bin/mkdir -p "$DEPLOYPATH/uploads/news"
+    - /bin/mkdir -p "$DEPLOYPATH/tmp"
+    - /usr/bin/rsync -a --exclude='.git' --exclude='.env' --exclude='node_modules' --exclude='.next' --exclude='uploads' --exclude='tmp' ./ "$DEPLOYPATH/"
+    - /bin/touch "$DEPLOYPATH/tmp/restart.txt"
