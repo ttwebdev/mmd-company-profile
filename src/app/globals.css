@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-navy-deep: #031326;
+  --color-navy-corporate: #002b5b;
+  --color-navy-mid: #0f2942;
+  --color-cyan-electric: #00d2ff;
+  --color-cyan-mid: #00a8e8;
+  --color-cyan-deep: #0078b8;
+  --color-slate-steel: #334155;
+  --color-slate-muted: #475569;
+  --color-ice-surface: #f5f8fc;
+
+  --font-display: var(--font-space-grotesk), "Space Grotesk", system-ui, sans-serif;
+  --font-sans: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: #ffffff;
+    color: #0f172a;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-display);
+    letter-spacing: -0.025em;
+  }
+
+  :focus-visible {
+    outline: 2px solid #00d2ff;
+    outline-offset: 3px;
+  }
+}
+
+/* ConsultXP-style crisp corporate card */
+.consult-card {
+  border-radius: 12px;
+  background-color: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 4px 20px rgba(3, 19, 38, 0.04);
+  transition: transform 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
+}
+
+.consult-card:hover {
+  border-color: rgba(0, 168, 232, 0.45);
+  box-shadow: 0 14px 34px rgba(3, 19, 38, 0.08);
+}
+
+/* Architectural pixel grid overlay via ::before so it never overrides Tailwind bg-gradient-* */
+.bg-pixel-grid {
+  position: relative;
+  background-color: #031326;
+}
+
+.bg-pixel-grid::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(to right, rgba(0, 210, 255, 0.07) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(0, 210, 255, 0.07) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,80 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "mysql"
+}
+
+model SiteSetting {
+  id              Int      @id @default(1)
+  companyName     String   @db.VarChar(160)
+  brandName       String   @db.VarChar(120)
+  tagline         String   @db.VarChar(260)
+  description     String   @db.Text
+  siteUrl         String   @db.VarChar(200)
+  email           String   @db.VarChar(160)
+  phone           String   @db.VarChar(40)
+  whatsappNumber  String   @db.VarChar(30)
+  address         String   @db.VarChar(300)
+  hours           String   @db.VarChar(120)
+  gaMeasurementId String   @default("") @db.VarChar(40)
+  gaEnabled       Boolean  @default(false)
+  updatedAt       DateTime @updatedAt
+
+  @@map("site_settings")
+}
+
+model NewsArticle {
+  id            Int      @id @default(autoincrement())
+  slug          String   @unique @db.VarChar(180)
+  title         String   @db.VarChar(200)
+  category      String   @db.VarChar(60)
+  publishedAt   String   @db.VarChar(60)
+  readTime      String   @db.VarChar(40)
+  author        String   @db.VarChar(120)
+  excerpt       String   @db.Text
+  featured      Boolean  @default(false)
+  featuredImage String?  @db.VarChar(300)
+  keyTakeaways  Json
+  sections      Json
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@index([category])
+  @@index([featured])
+  @@map("news_articles")
+}
+
+model PortfolioProject {
+  id        String   @id @db.VarChar(120)
+  title     String   @db.VarChar(180)
+  category  String   @db.VarChar(60)
+  tag       String   @db.VarChar(60)
+  challenge String   @db.Text
+  solution  String   @db.Text
+  impact    String   @db.Text
+  images    Json?
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([category])
+  @@map("portfolio_projects")
+}
+
+model ContactInquiry {
+  id          Int      @id @default(autoincrement())
+  fullName    String   @db.VarChar(120)
+  companyName String   @db.VarChar(160)
+  email       String   @db.VarChar(160)
+  phone       String   @db.VarChar(30)
+  service     String   @db.VarChar(80)
+  message     String   @db.Text
+  createdAt   DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("contact_inquiries")
+}
+
